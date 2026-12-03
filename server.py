@@ -5,18 +5,17 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import AsyncGenerator
 
-import os
-
 import uvicorn
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 from sqlmodel import Field, Session, SQLModel, create_engine, select
 
+from config import get_database_url, get_host, get_port
 from core import add, divide, multiply, subtract
 
 # --- Database Setup ---
 
-DATABASE_URL = "sqlite:///calculator.db"
+DATABASE_URL = get_database_url()
 engine = create_engine(DATABASE_URL, echo=False)
 
 
@@ -175,8 +174,7 @@ def delete_calculation(calculation_id: int, session: Session = Depends(get_sessi
 
 def main() -> None:
     """Run the server."""
-    port = int(os.environ.get("PORT", "8000"))
-    uvicorn.run(app, host="0.0.0.0", port=port)
+    uvicorn.run(app, host=get_host(), port=get_port())
 
 
 if __name__ == "__main__":

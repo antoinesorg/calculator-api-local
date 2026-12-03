@@ -5,7 +5,7 @@ A very simple REST API server that reuses functionality from `calculator-cli`.
 ## Setup
 
 ```bash
-pip install -e .
+pip install -e .[test]
 ```
 
 ## Run
@@ -21,6 +21,14 @@ calculator-api
 ```
 
 The server runs on `http://localhost:8000`.
+
+## Configuration
+
+The server reads configuration from environment variables with sensible defaults:
+
+- `DATABASE_URL` (default: `sqlite:///calculator.db`)
+- `HOST` (default: `0.0.0.0`)
+- `PORT` (default: `8000`)
 
 ## Endpoints
 

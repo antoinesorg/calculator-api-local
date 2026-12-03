@@ -9,11 +9,16 @@ dependencies = [
     "sqlmodel>=0.0.22",
 ]
 
+[project.optional-dependencies]
+test = [
+    "pytest>=8.0.0",
+]
+
 [project.scripts]
 calculator-api = "server:main"
 
 [tool.setuptools]
-py-modules = ["server", "core"]
+py-modules = ["server", "core", "config"]
 
 [tool.ruff]
 line-length = 100

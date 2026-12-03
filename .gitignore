@@ -1,0 +1,22 @@
+# Python bytecode and cache
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environments
+.venv/
+venv/
+
+# pytest cache
+.pytest_cache/
+
+# SQLite databases
+*.db
+*.sqlite3
+
+# Coverage reports
+.coverage
+htmlcov/
+
+# OS / editor artifacts
+.DS_Store
