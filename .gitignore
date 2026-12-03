@@ -20,3 +20,6 @@ htmlcov/
 
 # OS / editor artifacts
 .DS_Store
+
+# Packaging metadata
+*.egg-info/
