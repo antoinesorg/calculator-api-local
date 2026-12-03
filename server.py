@@ -5,6 +5,8 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import AsyncGenerator
 
+import math
+
 import uvicorn
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
@@ -92,32 +94,50 @@ OPERATIONS: dict[str, callable] = {  # type: ignore[type-arg]
 }
 
 
+def validate_operands(a: float, b: float) -> tuple[float, float]:
+    """Validate that operands are finite numbers.
+
+    Raises:
+        HTTPException: If either operand is not a finite number.
+    """
+    if not math.isfinite(a) or not math.isfinite(b):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid operands: a and b must be finite numbers",
+        )
+    return a, b
+
+
 # --- Calculator Endpoints ---
 
 
 @app.post("/add", response_model=ResultResponse)
 def api_add(req: CalculationRequest) -> ResultResponse:
     """Add two numbers."""
-    return ResultResponse(result=add(req.a, req.b))
+    a, b = validate_operands(req.a, req.b)
+    return ResultResponse(result=add(a, b))
 
 
 @app.post("/subtract", response_model=ResultResponse)
 def api_subtract(req: CalculationRequest) -> ResultResponse:
     """Subtract b from a."""
-    return ResultResponse(result=subtract(req.a, req.b))
+    a, b = validate_operands(req.a, req.b)
+    return ResultResponse(result=subtract(a, b))
 
 
 @app.post("/multiply", response_model=ResultResponse)
 def api_multiply(req: CalculationRequest) -> ResultResponse:
     """Multiply two numbers."""
-    return ResultResponse(result=multiply(req.a, req.b))
+    a, b = validate_operands(req.a, req.b)
+    return ResultResponse(result=multiply(a, b))
 
 
 @app.post("/divide", response_model=ResultResponse)
 def api_divide(req: CalculationRequest) -> ResultResponse:
     """Divide a by b."""
+    a, b = validate_operands(req.a, req.b)
     try:
-        return ResultResponse(result=divide(req.a, req.b))
+        return ResultResponse(result=divide(a, b))
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
 
@@ -135,8 +155,10 @@ def create_calculation(
             status_code=400, detail=f"Unknown operation: {req.operation}. Use: {list(OPERATIONS)}"
         )
 
+    a, b = validate_operands(req.a, req.b)
+
     try:
-        result = OPERATIONS[req.operation](req.a, req.b)
+        result = OPERATIONS[req.operation](a, b)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
 
