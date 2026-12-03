@@ -72,10 +72,12 @@ def test_calculator_endpoints_happy_path(
 
 @pytest.mark.parametrize("path", ["/add", "/subtract", "/multiply", "/divide"])
 def test_calculator_endpoints_reject_non_finite_operands(client: TestClient, path: str) -> None:
-    non_finite = float("nan")
-    assert not math.isfinite(non_finite)
+    non_finite_value = float("nan")
+    assert not math.isfinite(non_finite_value)
 
-    response = client.post(path, json={"a": non_finite, "b": 1.0})
+    # httpx2 (used by Starlette's TestClient) rejects NaN payloads when encoding JSON
+    # directly, so send a string that Pydantic will coerce to NaN instead.
+    response = client.post(path, json={"a": "NaN", "b": 1.0})
 
     assert response.status_code == 400
     assert response.json() == {
@@ -142,14 +144,16 @@ def test_create_calculation_unknown_operation_returns_400(client: TestClient) ->
 
 
 def test_create_calculation_rejects_non_finite_operands(client: TestClient) -> None:
-    non_finite = float("inf")
-    assert not math.isfinite(non_finite)
+    non_finite_value = float("inf")
+    assert not math.isfinite(non_finite_value)
 
     response = client.post(
         "/calculations",
         json={
             "operation": "add",
-            "a": non_finite,
+            # As above, send a string that is coerced to an infinite float
+            # instead of a raw NaN/inf value that JSON encoding would reject.
+            "a": "inf",
             "b": 1.0,
         },
     )
@@ -158,6 +162,20 @@ def test_create_calculation_rejects_non_finite_operands(client: TestClient) -> N
     assert response.json() == {
         "detail": "Invalid operands: a and b must be finite numbers",
     }
+
+
+def test_create_calculation_division_by_zero_returns_400(client: TestClient) -> None:
+    response = client.post(
+        "/calculations",
+        json={
+            "operation": "div",
+            "a": 1.0,
+            "b": 0.0,
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "Cannot divide by zero"}
 
 
 def test_list_calculations_returns_created_calculation(client: TestClient) -> None:

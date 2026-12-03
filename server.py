@@ -2,7 +2,7 @@
 """A very simple calculator REST API server."""
 
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import AsyncGenerator
 
 import math
@@ -30,6 +30,11 @@ def get_session() -> Session:  # type: ignore[misc]
 # --- Models ---
 
 
+def utcnow() -> datetime:
+    """Return the current UTC time as a timezone-aware datetime."""
+    return datetime.now(timezone.utc)
+
+
 class CalculationBase(SQLModel):
     """Base model for calculations."""
 
@@ -43,7 +48,7 @@ class Calculation(CalculationBase, table=True):
     """Database model for stored calculations."""
 
     id: int | None = Field(default=None, primary_key=True)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
 
 
 class CalculationCreate(BaseModel):
