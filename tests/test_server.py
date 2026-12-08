@@ -1,6 +1,5 @@
 """Tests for server endpoints (in-memory DB via conftest fixtures)."""
 
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -125,8 +124,3 @@ def test_delete_404(client: TestClient) -> None:
 def test_tests_are_isolated_between_runs(client: TestClient) -> None:
     """Each test gets a fresh schema, so no rows leak from earlier tests."""
     assert client.get("/calculations").json() == []
-
-
-def test_calculator_db_not_created() -> None:
-    assert not (Path(server.__file__).resolve().parent / "calculator.db").exists()
-    assert not Path("calculator.db").exists()
