@@ -8,6 +8,18 @@ A very simple REST API server that reuses functionality from `calculator-cli`.
 pip install -e .
 ```
 
+> Note: the original README claimed this reuses `calculator-cli`. That package is not a
+> dependency and does not exist; the calculator logic lives in `core.py`.
+
+For development (pytest, ruff, pyright):
+
+```bash
+pip install -e ".[dev]"
+pytest
+ruff check .
+pyright
+```
+
 ## Run
 
 ```bash
