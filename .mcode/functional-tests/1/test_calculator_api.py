@@ -1,4 +1,5 @@
 import os
+
 import pytest
 import requests
 
@@ -76,7 +77,8 @@ def test_create_div_by_zero():
 
 
 def test_list_and_get_calculation(calc):
-    c = requests.post(f"{BASE}/calculations", json={"operation": "add", "a": 1, "b": 2}, timeout=T).json()
+    payload = {"operation": "add", "a": 1, "b": 2}
+    c = requests.post(f"{BASE}/calculations", json=payload, timeout=T).json()
     calc.append(c["id"])
     lst = requests.get(f"{BASE}/calculations", timeout=T)
     assert lst.status_code == 200
@@ -91,7 +93,8 @@ def test_get_not_found():
 
 
 def test_delete_calculation_then_gone():
-    c = requests.post(f"{BASE}/calculations", json={"operation": "sub", "a": 1, "b": 2}, timeout=T).json()
+    payload = {"operation": "sub", "a": 1, "b": 2}
+    c = requests.post(f"{BASE}/calculations", json=payload, timeout=T).json()
     d = requests.delete(f"{BASE}/calculations/{c['id']}", timeout=T)
     assert d.status_code == 204
     assert requests.get(f"{BASE}/calculations/{c['id']}", timeout=T).status_code == 404
