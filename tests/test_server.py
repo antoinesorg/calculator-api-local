@@ -3,7 +3,12 @@
 from pathlib import Path
 
 import pytest
+import sqlalchemy
 from fastapi.testclient import TestClient
+from sqlalchemy.pool import StaticPool
+from sqlmodel import Session, create_engine
+
+import server
 
 
 @pytest.mark.parametrize(
@@ -15,7 +20,9 @@ from fastapi.testclient import TestClient
         ("/divide", 9, 3, 3.0),
     ],
 )
-def test_calculator_endpoints(client: TestClient, path: str, a: float, b: float, expected: float):
+def test_calculator_endpoints(
+    client: TestClient, path: str, a: float, b: float, expected: float
+) -> None:
     resp = client.post(path, json={"a": a, "b": b})
     assert resp.status_code == 200
     assert resp.json() == {"result": expected}
@@ -108,3 +115,45 @@ def test_delete_calculation_not_found(client: TestClient) -> None:
 def test_tests_do_not_touch_calculator_db(client: TestClient) -> None:
     client.post("/calculations", json={"operation": "add", "a": 1, "b": 2})
     assert not Path("calculator.db").exists()
+
+
+def _memory_engine() -> sqlalchemy.Engine:
+    return create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+
+
+def test_get_session_yields_session_on_engine(monkeypatch: pytest.MonkeyPatch) -> None:
+    engine = _memory_engine()
+    monkeypatch.setattr(server, "engine", engine)
+    gen = server.get_session()
+    session = next(gen)
+    assert isinstance(session, Session)
+    assert session.bind is engine
+    gen.close()
+
+
+def test_lifespan_creates_tables(monkeypatch: pytest.MonkeyPatch) -> None:
+    engine = _memory_engine()
+    monkeypatch.setattr(server, "engine", engine)
+    with TestClient(server.app):
+        pass
+    assert "calculation" in sqlalchemy.inspect(engine).get_table_names()
+
+
+def test_main_uses_port_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: dict = {}
+    monkeypatch.setattr(server.uvicorn, "run", lambda app, **kw: calls.update(app=app, **kw))
+    monkeypatch.setenv("PORT", "9123")
+    server.main()
+    assert calls == {"app": server.app, "host": "0.0.0.0", "port": 9123}
+
+
+def test_main_default_port(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: dict = {}
+    monkeypatch.setattr(server.uvicorn, "run", lambda app, **kw: calls.update(app=app, **kw))
+    monkeypatch.delenv("PORT", raising=False)
+    server.main()
+    assert calls["port"] == 8000
