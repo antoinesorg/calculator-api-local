@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """A very simple calculator REST API server."""
 
-from contextlib import asynccontextmanager
 import os
 from collections.abc import AsyncGenerator, Iterator
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 import uvicorn
@@ -150,7 +150,8 @@ def create_calculation(
 @app.get("/calculations", response_model=list[CalculationResponse])
 def list_calculations(session: Session = Depends(get_session)) -> list[Calculation]:
     """List all stored calculations."""
-    return list(session.exec(select(Calculation).order_by(col(Calculation.created_at).desc())).all())
+    statement = select(Calculation).order_by(col(Calculation.created_at).desc())
+    return list(session.exec(statement).all())
 
 
 @app.get("/calculations/{calculation_id}", response_model=CalculationResponse)
