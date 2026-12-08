@@ -9,6 +9,12 @@ dependencies = [
     "sqlmodel>=0.0.22",
 ]
 
+[project.optional-dependencies]
+test = [
+    "pytest>=8.3",
+    "httpx",
+]
+
 [project.scripts]
 calculator-api = "server:main"
 
@@ -23,3 +29,7 @@ select = ["E", "F", "I", "W"]
 
 [tool.pyright]
 typeCheckingMode = "basic"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
