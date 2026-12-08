@@ -38,6 +38,8 @@ def test_create_calculation(client: TestClient) -> None:
     assert body["result"] == 42.0
     # Observable behavior only: created_at is populated by the default factory.
     assert body["created_at"]
+    # Default is timezone-aware UTC (naive datetime.utcnow is rejected by current sqlmodel).
+    assert body["created_at"].endswith(("Z", "+00:00"))
 
 
 def test_create_calculation_unknown_operation(client: TestClient) -> None:
@@ -58,7 +60,8 @@ def test_list_calculations(client: TestClient) -> None:
     client.post("/calculations", json={"operation": "sub", "a": 5, "b": 2})
     response = client.get("/calculations")
     assert response.status_code == 200
-    assert {c["operation"] for c in response.json()} == {"add", "sub"}
+    # Newest first (order_by created_at desc).
+    assert [c["operation"] for c in response.json()] == ["sub", "add"]
 
 
 def test_get_calculation(client: TestClient) -> None:

@@ -97,6 +97,11 @@ pyright
 
 Tests use an in-memory SQLite database and never touch `calculator.db`.
 
-Known quirks (intentionally unchanged): the intro above refers to a `calculator-cli`
-dependency that does not exist (the logic lives in `core.py`), and `Calculation.created_at`
-now defaults to a timezone-aware UTC datetime (required by current sqlmodel/pydantic).
+Notes:
+
+- The intro above refers to a `calculator-cli` dependency that does not exist (the logic lives
+  in `core.py`); this is a known doc quirk and is intentionally left unchanged.
+- `Calculation.created_at` defaults to a timezone-aware UTC datetime. The previous default,
+  the deprecated naive `datetime.utcnow`, fails on insert with the current sqlmodel
+  (`ValueError: Datetime values must have timezone information`), so every create-calculation
+  request returned a 500. Responses now serialize `created_at` with a `+00:00` offset.
