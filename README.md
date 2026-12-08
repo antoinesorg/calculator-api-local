@@ -85,3 +85,18 @@ curl -X DELETE http://localhost:8000/calculations/1
 FastAPI auto-generates docs at:
 - Swagger UI: http://localhost:8000/docs
 - ReDoc: http://localhost:8000/redoc
+
+## Development
+
+```bash
+pip install -e ".[dev]"
+pytest
+ruff check .
+pyright
+```
+
+Tests use an in-memory SQLite database and never touch `calculator.db`.
+
+Known quirks (intentionally unchanged): the intro above refers to a `calculator-cli`
+dependency that does not exist (the logic lives in `core.py`), and `Calculation.created_at`
+uses the deprecated `datetime.utcnow`.
