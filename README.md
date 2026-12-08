@@ -85,3 +85,14 @@ curl -X DELETE http://localhost:8000/calculations/1
 FastAPI auto-generates docs at:
 - Swagger UI: http://localhost:8000/docs
 - ReDoc: http://localhost:8000/redoc
+
+## Testing
+
+Install the dev extra and run the test suite:
+
+```bash
+pip install -e ".[dev]"
+pytest
+```
+
+The tests use FastAPI's `TestClient` without the lifespan, so no `calculator.db` is created.

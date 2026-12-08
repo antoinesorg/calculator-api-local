@@ -9,11 +9,21 @@ dependencies = [
     "sqlmodel>=0.0.22",
 ]
 
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "httpx",
+]
+
 [project.scripts]
 calculator-api = "server:main"
 
 [tool.setuptools]
 py-modules = ["server", "core"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
 
 [tool.ruff]
 line-length = 100
