@@ -9,6 +9,7 @@ from typing import AsyncGenerator, Generator
 import uvicorn
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
+from sqlalchemy import DateTime
 from sqlmodel import Field, Session, SQLModel, col, create_engine, select
 
 from core import add, divide, multiply, subtract
@@ -41,7 +42,7 @@ class Calculation(CalculationBase, table=True):
     """Database model for stored calculations."""
 
     id: int | None = Field(default=None, primary_key=True)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=datetime.utcnow, sa_type=DateTime)
 
 
 class CalculationCreate(BaseModel):
