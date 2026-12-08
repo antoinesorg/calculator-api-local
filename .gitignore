@@ -1,0 +1,14 @@
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.pyc
+*.pyo
+*.egg-info/
+build/
+dist/
+.coverage
+htmlcov/
+calculator.db
