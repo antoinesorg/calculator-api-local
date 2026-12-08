@@ -26,6 +26,7 @@ py-modules = ["server", "core"]
 
 [tool.ruff]
 line-length = 100
+extend-exclude = [".mcode"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "W"]
