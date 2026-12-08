@@ -99,4 +99,4 @@ Tests use an in-memory SQLite database and never touch `calculator.db`.
 
 Known quirks (intentionally unchanged): the intro above refers to a `calculator-cli`
 dependency that does not exist (the logic lives in `core.py`), and `Calculation.created_at`
-uses the deprecated `datetime.utcnow`.
+now defaults to a timezone-aware UTC datetime (required by current sqlmodel/pydantic).

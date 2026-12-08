@@ -36,7 +36,7 @@ def test_create_calculation(client: TestClient) -> None:
     assert body["id"] == 1
     assert body["operation"] == "mul"
     assert body["result"] == 42.0
-    # Pins deprecated datetime.utcnow default: observable behavior only.
+    # Observable behavior only: created_at is populated by the default factory.
     assert body["created_at"]
 
 

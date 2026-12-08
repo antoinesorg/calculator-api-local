@@ -36,9 +36,6 @@ typeCheckingMode = "basic"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--cov=core --cov=server --cov-report=term-missing"
-filterwarnings = [
-    "ignore:datetime.datetime.utcnow\\(\\) is deprecated:DeprecationWarning",
-]
 
 [tool.coverage.run]
 branch = true
