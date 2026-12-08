@@ -4,6 +4,7 @@ from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
@@ -21,6 +22,18 @@ def session() -> Iterator[Session]:
     SQLModel.metadata.create_all(test_engine)
     with Session(test_engine) as db_session:
         yield db_session
+
+
+@pytest.fixture
+def memory_engine(monkeypatch: pytest.MonkeyPatch) -> Engine:
+    """Patch server.engine with an empty in-memory engine (calculator.db untouched)."""
+    test_engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    monkeypatch.setattr(server, "engine", test_engine)
+    return test_engine
 
 
 @pytest.fixture
