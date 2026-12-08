@@ -6,9 +6,7 @@ requires-python = ">=3.10"
 dependencies = [
     "fastapi>=0.115.0",
     "uvicorn>=0.32.0",
-    # sqlmodel>=0.0.45 rejects the naive datetimes from datetime.utcnow (server.py),
-    # which breaks POST /calculations. Pin until production code is fixed.
-    "sqlmodel>=0.0.22,<0.0.45",
+    "sqlmodel>=0.0.22",
 ]
 
 [project.optional-dependencies]
@@ -18,6 +16,9 @@ dev = [
     "pytest-cov>=5.0",
     "ruff>=0.6",
     "pyright>=1.1.380",
+    # Test-env only: sqlmodel>=0.0.45 rejects the naive datetimes from datetime.utcnow
+    # (server.py), which breaks POST /calculations. Production code is untouched this milestone.
+    "sqlmodel<0.0.45",
 ]
 
 [project.scripts]
@@ -33,13 +34,15 @@ line-length = 100
 select = ["E", "F", "I", "W"]
 
 [tool.ruff.lint.per-file-ignores]
-# Pre-existing import ordering in server.py (production code untouched in this milestone).
+# TODO: remove once server.py import ordering is fixed (ruff --fix). Pre-existing; production code
+# is untouched in M1. Revisit when a later milestone (M2/M3) next edits server.py.
 "server.py" = ["I001"]
 
 [tool.pyright]
 typeCheckingMode = "basic"
-# Pre-existing server.py typing issues (get_session return annotation, .desc() on a column);
-# production code is untouched in this milestone.
+# TODO: remove both overrides once server.py is fixed (get_session return annotation ->
+# reportReturnType; .desc() on a model column -> reportAttributeAccessIssue). Pre-existing;
+# production code is untouched in M1. Revisit when a later milestone (M2/M3) next edits server.py.
 reportReturnType = "none"
 reportAttributeAccessIssue = "none"
 
