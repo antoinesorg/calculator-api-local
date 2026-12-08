@@ -1,11 +1,21 @@
 # Calculator API
 
-A very simple REST API server that reuses functionality from `calculator-cli`.
+A very simple REST API server. (Note: an earlier version of this README referred to a
+`calculator-cli` dependency; no such package exists and none is required.)
 
 ## Setup
 
 ```bash
 pip install -e .
+```
+
+## Development
+
+```bash
+pip install -e ".[dev]"
+ruff check .
+pyright
+pytest
 ```
 
 ## Run
