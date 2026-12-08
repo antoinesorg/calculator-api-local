@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 """A very simple calculator REST API server."""
 
+import os
 from contextlib import asynccontextmanager
 from datetime import datetime
-from typing import AsyncGenerator
-
-import os
+from typing import AsyncGenerator, Iterator
 
 import uvicorn
 from fastapi import Depends, FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, NaiveDatetime
 from sqlmodel import Field, Session, SQLModel, create_engine, select
 
 from core import add, divide, multiply, subtract
@@ -20,7 +19,7 @@ DATABASE_URL = "sqlite:///calculator.db"
 engine = create_engine(DATABASE_URL, echo=False)
 
 
-def get_session() -> Session:  # type: ignore[misc]
+def get_session() -> Iterator[Session]:
     """Yield a database session."""
     with Session(engine) as session:
         yield session
@@ -42,7 +41,9 @@ class Calculation(CalculationBase, table=True):
     """Database model for stored calculations."""
 
     id: int | None = Field(default=None, primary_key=True)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    # Naive UTC timestamp (deprecated utcnow kept to preserve behavior); NaiveDatetime is
+    # required by newer SQLModel, which otherwise rejects naive values on insert.
+    created_at: NaiveDatetime = Field(default_factory=datetime.utcnow)
 
 
 class CalculationCreate(BaseModel):
@@ -151,7 +152,7 @@ def create_calculation(
 @app.get("/calculations", response_model=list[CalculationResponse])
 def list_calculations(session: Session = Depends(get_session)) -> list[Calculation]:
     """List all stored calculations."""
-    return list(session.exec(select(Calculation).order_by(Calculation.created_at.desc())).all())
+    return list(session.exec(select(Calculation).order_by(Calculation.created_at.desc())).all())  # type: ignore[attr-defined]
 
 
 @app.get("/calculations/{calculation_id}", response_model=CalculationResponse)
