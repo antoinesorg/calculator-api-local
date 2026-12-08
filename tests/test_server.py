@@ -78,8 +78,7 @@ def test_list_calculations_newest_first(client: TestClient) -> None:
     first = client.post("/calculations", json={"operation": "add", "a": 1, "b": 1}).json()
     second = client.post("/calculations", json={"operation": "add", "a": 2, "b": 2}).json()
     listed = client.get("/calculations").json()
-    assert {c["id"] for c in listed} == {first["id"], second["id"]}
-    assert len(listed) == 2
+    assert [c["id"] for c in listed] == [second["id"], first["id"]]
 
 
 def test_get_calculation(client: TestClient) -> None:
