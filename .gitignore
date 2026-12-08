@@ -1,0 +1,14 @@
+calculator.db
+*.db
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.pyo
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
