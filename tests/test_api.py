@@ -1,7 +1,6 @@
 """API tests using FastAPI TestClient and an in-memory SQLite database.
 
-Error cases assert status codes (and only minimally the body) so they stay
-stable when the error body shape changes.
+Error responses use the uniform shape {"error": {"code", "message", "details"}}.
 """
 
 import pytest
@@ -26,13 +25,17 @@ def test_calculator_endpoints(client, path, a, b, expected):
 def test_divide_by_zero_returns_400(client):
     response = client.post("/divide", json={"a": 1, "b": 0})
     assert response.status_code == 400
-    assert "zero" in str(response.json()).lower()
+    error = response.json()["error"]
+    assert error["code"] == "bad_request"
+    assert "zero" in error["message"].lower()
+    assert error["details"] is None
 
 
 @pytest.mark.parametrize("path", ["/add", "/subtract", "/multiply", "/divide"])
 def test_invalid_body_returns_422(client, path):
     response = client.post(path, json={"a": "x", "b": 1})
     assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
 
 
 def test_missing_field_returns_422(client):
@@ -64,7 +67,10 @@ def test_create_calculation_all_operations(client, operation, expected):
 def test_create_calculation_unknown_operation_returns_400(client):
     response = client.post("/calculations", json={"operation": "pow", "a": 2, "b": 3})
     assert response.status_code == 400
-    assert "pow" in str(response.json())
+    error = response.json()["error"]
+    assert error["code"] == "unknown_operation"
+    assert "add" in error["message"]
+    assert error["details"][0]["loc"] == ["body", "operation"]
 
 
 def test_create_calculation_divide_by_zero_returns_400(client):
@@ -104,7 +110,11 @@ def test_get_calculation(client):
 
 
 def test_get_calculation_not_found(client):
-    assert client.get("/calculations/999").status_code == 404
+    response = client.get("/calculations/999")
+    assert response.status_code == 404
+    assert response.json() == {
+        "error": {"code": "not_found", "message": "Calculation not found", "details": None}
+    }
 
 
 def test_get_calculation_invalid_id_returns_422(client):

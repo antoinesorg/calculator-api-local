@@ -1,18 +1,25 @@
 #!/usr/bin/env python3
 """A very simple calculator REST API server."""
 
+import logging
 import os
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
-from typing import AsyncGenerator
+from typing import Annotated, Any, AsyncGenerator, Literal
 
 import uvicorn
-from fastapi import Depends, FastAPI, HTTPException
-from pydantic import BaseModel
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict
+from pydantic import Field as PydanticField
 from sqlmodel import Field, Session, SQLModel, col, create_engine, select
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from core import add, divide, multiply, subtract
+
+logger = logging.getLogger(__name__)
 
 # --- Database Setup ---
 
@@ -45,12 +52,17 @@ class Calculation(CalculationBase, table=True):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
+FiniteFloat = Annotated[float, PydanticField(allow_inf_nan=False)]
+
+
 class CalculationCreate(BaseModel):
     """Request body for creating a calculation."""
 
-    operation: str
-    a: float
-    b: float
+    model_config = ConfigDict(extra="forbid")
+
+    operation: Literal["add", "sub", "mul", "div"]
+    a: FiniteFloat
+    b: FiniteFloat
 
 
 class CalculationResponse(CalculationBase):
@@ -63,8 +75,10 @@ class CalculationResponse(CalculationBase):
 class CalculationRequest(BaseModel):
     """Request body for calculation endpoints."""
 
-    a: float
-    b: float
+    model_config = ConfigDict(extra="forbid")
+
+    a: FiniteFloat
+    b: FiniteFloat
 
 
 class ResultResponse(BaseModel):
@@ -91,6 +105,63 @@ OPERATIONS: dict[str, callable] = {  # type: ignore[type-arg]
     "mul": multiply,
     "div": divide,
 }
+
+
+# --- Error Handling ---
+
+
+def error_response(status_code: int, code: str, message: str, details: Any = None) -> JSONResponse:
+    """Build the uniform error body: {"error": {"code", "message", "details"}}."""
+    return JSONResponse(
+        status_code=status_code,
+        content={"error": {"code": code, "message": message, "details": details}},
+    )
+
+
+def _sanitize_errors(errors: Sequence[Any]) -> list[dict[str, Any]]:
+    """Reduce pydantic error dicts to JSON-safe loc/msg/type entries (drops ctx/input/url)."""
+    return [
+        {"loc": list(err.get("loc", ())), "msg": str(err.get("msg", "")), "type": err.get("type")}
+        for err in errors
+    ]
+
+
+_HTTP_ERROR_CODES = {
+    400: "bad_request",
+    404: "not_found",
+    405: "method_not_allowed",
+    422: "validation_error",
+}
+
+
+@app.exception_handler(RequestValidationError)
+async def handle_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Schema errors -> 422, except an invalid `operation` value, which stays 400."""
+    details = _sanitize_errors(exc.errors())
+    if details and all(
+        d["loc"][-1:] == ["operation"] and d["type"] == "literal_error" for d in details
+    ):
+        return error_response(
+            400,
+            "unknown_operation",
+            f"Unknown operation. Use one of: {list(OPERATIONS)}",
+            details,
+        )
+    return error_response(422, "validation_error", "Request validation failed", details)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def handle_http_exception(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+    """HTTP errors (raised or framework-generated) in the uniform shape."""
+    code = _HTTP_ERROR_CODES.get(exc.status_code, f"http_{exc.status_code}")
+    return error_response(exc.status_code, code, str(exc.detail))
+
+
+@app.exception_handler(Exception)
+async def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+    """Unexpected errors -> 500 without leaking internals."""
+    logger.error("Unhandled error on %s %s", request.method, request.url.path, exc_info=exc)
+    return error_response(500, "internal_error", "Internal server error")
 
 
 # --- Calculator Endpoints ---
@@ -131,11 +202,6 @@ def create_calculation(
     req: CalculationCreate, session: Session = Depends(get_session)
 ) -> Calculation:
     """Create and store a new calculation."""
-    if req.operation not in OPERATIONS:
-        raise HTTPException(
-            status_code=400, detail=f"Unknown operation: {req.operation}. Use: {list(OPERATIONS)}"
-        )
-
     try:
         result = OPERATIONS[req.operation](req.a, req.b)
     except ValueError as e:

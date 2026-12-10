@@ -80,6 +80,27 @@ curl http://localhost:8000/calculations
 curl -X DELETE http://localhost:8000/calculations/1
 ```
 
+## Errors
+
+All errors share one JSON shape:
+
+```json
+{"error": {"code": "not_found", "message": "Calculation not found", "details": null}}
+```
+
+| Status | Code | When |
+|--------|------|------|
+| 400 | `bad_request` | Domain error (e.g. divide by zero) |
+| 400 | `unknown_operation` | `operation` is not one of `add`, `sub`, `mul`, `div` |
+| 404 | `not_found` | Missing calculation or route |
+| 405 | `method_not_allowed` | Wrong HTTP method |
+| 422 | `validation_error` | Schema errors: missing/invalid fields, non-finite numbers (NaN/inf), extra fields. `details` lists `{loc, msg, type}` entries |
+| 500 | `internal_error` | Unexpected error (logged server-side, not leaked) |
+
+Note: `operation` is a `Literal` in the request schema, but an invalid operation value
+keeps returning 400 (`unknown_operation`) rather than 422 to preserve the existing contract.
+Request bodies reject unknown fields and NaN/Infinity.
+
 ## API Docs
 
 FastAPI auto-generates docs at:
