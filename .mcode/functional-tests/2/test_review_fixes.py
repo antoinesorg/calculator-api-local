@@ -21,7 +21,8 @@ def test_overflow_400(path, body):
 
 def test_create_overflow_400_not_stored():
     before = requests.get(f"{BASE}/calculations", timeout=T).json()
-    r = requests.post(f"{BASE}/calculations", json={"operation": "add", "a": 1e308, "b": 1e308}, timeout=T)
+    body = {"operation": "add", "a": 1e308, "b": 1e308}
+    r = requests.post(f"{BASE}/calculations", json=body, timeout=T)
     assert r.status_code == 400, r.text
     assert requests.get(f"{BASE}/calculations", timeout=T).json() == before
 
