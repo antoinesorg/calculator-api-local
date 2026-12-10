@@ -1,5 +1,6 @@
 """Tests for the /version endpoint."""
 
+from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as package_version
 
 import server
@@ -15,7 +16,11 @@ def test_version_status_and_shape(client):
 
 
 def test_version_matches_package_metadata(client):
-    assert client.get("/version").json() == {"version": package_version("calculator-api")}
+    try:
+        expected = package_version("calculator-api")
+    except PackageNotFoundError:
+        expected = "unknown"
+    assert client.get("/version").json() == {"version": expected}
 
 
 def test_version_matches_app_version(client):
