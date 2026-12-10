@@ -1,18 +1,44 @@
 #!/usr/bin/env python3
 """A very simple calculator REST API server."""
 
+import logging
 import os
-from collections.abc import Iterator
+import time
+import uuid
+from collections.abc import Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import AsyncGenerator
 
 import uvicorn
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from sqlmodel import Field, Session, SQLModel, col, create_engine, select
+from pythonjsonlogger.json import JsonFormatter
+from sqlmodel import Field, Session, SQLModel, col, create_engine, select, text
 
 from core import add, divide, multiply, subtract
+
+# --- Logging Setup ---
+
+logger = logging.getLogger("calculator_api")
+
+
+def configure_logging() -> None:
+    """Configure JSON logging to stderr; level comes from the LOG_LEVEL env var."""
+    level_name = os.environ.get("LOG_LEVEL", "INFO").upper()
+    level = logging.getLevelName(level_name)
+    if not isinstance(level, int):
+        level = logging.INFO
+    handler = logging.StreamHandler()
+    handler.setFormatter(JsonFormatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+    logger.handlers = [handler]
+    logger.setLevel(level)
+    # Keep propagation on so test capture (caplog) sees the records.
+    logger.propagate = True
+
+
+configure_logging()
 
 # --- Database Setup ---
 
@@ -91,6 +117,54 @@ OPERATIONS: dict[str, callable] = {  # type: ignore[type-arg]
     "mul": multiply,
     "div": divide,
 }
+
+
+# --- Request Logging Middleware ---
+
+
+@app.middleware("http")
+async def request_logging_middleware(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """Log method, path, status, latency and request ID; echo X-Request-ID."""
+    request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+    start = time.perf_counter()
+
+    def log_extra(status: int) -> dict[str, object]:
+        return {
+            "method": request.method,
+            "path": request.url.path,
+            "status": status,
+            "latency_ms": round((time.perf_counter() - start) * 1000, 3),
+            "request_id": request_id,
+        }
+
+    try:
+        response = await call_next(request)
+    except Exception:
+        logger.exception("request failed", extra=log_extra(500))
+        return JSONResponse(
+            status_code=500,
+            content={"detail": "Internal Server Error"},
+            headers={"X-Request-ID": request_id},
+        )
+    response.headers["X-Request-ID"] = request_id
+    logger.info("request completed", extra=log_extra(response.status_code))
+    return response
+
+
+# --- Health Endpoint ---
+
+
+@app.get("/health")
+def health(session: Session = Depends(get_session)) -> Response:
+    """Return ok after a trivial DB query; 503 if the database is unavailable."""
+    try:
+        session.exec(text("SELECT 1"))  # type: ignore[call-overload]
+    except Exception:
+        logger.exception("health check failed")
+        return JSONResponse(status_code=503, content={"status": "unavailable"})
+    return JSONResponse(content={"status": "ok"})
 
 
 # --- Calculator Endpoints ---

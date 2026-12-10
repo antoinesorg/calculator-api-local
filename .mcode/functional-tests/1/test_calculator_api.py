@@ -17,19 +17,27 @@ def _up():
 @pytest.fixture
 def created():
     ids = []
+
     def make(op="add", a=1, b=2):
         r = requests.post(f"{BASE}/calculations", json={"operation": op, "a": a, "b": b}, timeout=T)
         assert r.status_code == 201, r.text
         ids.append(r.json()["id"])
         return r.json()
+
     yield make
     for i in ids:
         requests.delete(f"{BASE}/calculations/{i}", timeout=T)
 
 
-@pytest.mark.parametrize("path,a,b,exp", [
-    ("add", 1.5, 2, 3.5), ("subtract", 5, 8, -3), ("multiply", 7, 6, 42), ("divide", 9, 3, 3),
-])
+@pytest.mark.parametrize(
+    "path,a,b,exp",
+    [
+        ("add", 1.5, 2, 3.5),
+        ("subtract", 5, 8, -3),
+        ("multiply", 7, 6, 42),
+        ("divide", 9, 3, 3),
+    ],
+)
 def test_arithmetic(path, a, b, exp):
     r = requests.post(f"{BASE}/{path}", json={"a": a, "b": b}, timeout=T)
     assert r.status_code == 200
