@@ -2,6 +2,7 @@
 """A very simple calculator REST API server."""
 
 import logging
+import math
 import os
 from collections.abc import Iterator, Sequence
 from contextlib import asynccontextmanager
@@ -54,13 +55,20 @@ class Calculation(CalculationBase, table=True):
 
 FiniteFloat = Annotated[float, PydanticField(allow_inf_nan=False)]
 
+OPERATIONS: dict[str, callable] = {  # type: ignore[type-arg]
+    "add": add,
+    "sub": subtract,
+    "mul": multiply,
+    "div": divide,
+}
+
 
 class CalculationCreate(BaseModel):
     """Request body for creating a calculation."""
 
     model_config = ConfigDict(extra="forbid")
 
-    operation: Literal["add", "sub", "mul", "div"]
+    operation: Literal[tuple(OPERATIONS)]  # type: ignore[valid-type]
     a: FiniteFloat
     b: FiniteFloat
 
@@ -99,14 +107,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 app = FastAPI(title="Calculator API", version="0.1.0", lifespan=lifespan)
 
-OPERATIONS: dict[str, callable] = {  # type: ignore[type-arg]
-    "add": add,
-    "sub": subtract,
-    "mul": multiply,
-    "div": divide,
-}
-
-
 # --- Error Handling ---
 
 
@@ -137,14 +137,16 @@ _HTTP_ERROR_CODES = {
 @app.exception_handler(RequestValidationError)
 async def handle_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
     """Schema errors -> 422, except an invalid `operation` value, which stays 400."""
-    details = _sanitize_errors(exc.errors())
-    if details and all(
-        d["loc"][-1:] == ["operation"] and d["type"] == "literal_error" for d in details
+    raw_errors = exc.errors()
+    details = _sanitize_errors(raw_errors)
+    if raw_errors and all(
+        d["loc"][-1:] == ["operation"] and d["type"] == "literal_error" and isinstance(e.get("input"), str)
+        for d, e in zip(details, raw_errors)
     ):
         return error_response(
             400,
             "unknown_operation",
-            f"Unknown operation. Use one of: {list(OPERATIONS)}",
+            f"Unknown operation: {raw_errors[0]['input']}. Use one of: {list(OPERATIONS)}",
             details,
         )
     return error_response(422, "validation_error", "Request validation failed", details)
@@ -164,32 +166,39 @@ async def handle_unexpected_error(request: Request, exc: Exception) -> JSONRespo
     return error_response(500, "internal_error", "Internal server error")
 
 
+def ensure_finite(result: float) -> float:
+    """Reject results that overflowed to inf/nan, which cannot be serialized or stored."""
+    if not math.isfinite(result):
+        raise HTTPException(status_code=400, detail="Result is not a finite number")
+    return result
+
+
 # --- Calculator Endpoints ---
 
 
 @app.post("/add", response_model=ResultResponse)
 def api_add(req: CalculationRequest) -> ResultResponse:
     """Add two numbers."""
-    return ResultResponse(result=add(req.a, req.b))
+    return ResultResponse(result=ensure_finite(add(req.a, req.b)))
 
 
 @app.post("/subtract", response_model=ResultResponse)
 def api_subtract(req: CalculationRequest) -> ResultResponse:
     """Subtract b from a."""
-    return ResultResponse(result=subtract(req.a, req.b))
+    return ResultResponse(result=ensure_finite(subtract(req.a, req.b)))
 
 
 @app.post("/multiply", response_model=ResultResponse)
 def api_multiply(req: CalculationRequest) -> ResultResponse:
     """Multiply two numbers."""
-    return ResultResponse(result=multiply(req.a, req.b))
+    return ResultResponse(result=ensure_finite(multiply(req.a, req.b)))
 
 
 @app.post("/divide", response_model=ResultResponse)
 def api_divide(req: CalculationRequest) -> ResultResponse:
     """Divide a by b."""
     try:
-        return ResultResponse(result=divide(req.a, req.b))
+        return ResultResponse(result=ensure_finite(divide(req.a, req.b)))
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
 
@@ -203,7 +212,7 @@ def create_calculation(
 ) -> Calculation:
     """Create and store a new calculation."""
     try:
-        result = OPERATIONS[req.operation](req.a, req.b)
+        result = ensure_finite(OPERATIONS[req.operation](req.a, req.b))
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
 

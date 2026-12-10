@@ -94,9 +94,9 @@ def test_unknown_operation_is_400(client):
     assert_uniform(response.json(), "unknown_operation")
 
 
-def test_non_string_operation_is_400(client):
+def test_non_string_operation_is_422(client):
     response = client.post("/calculations", json={"operation": 5, "a": 2, "b": 3})
-    assert response.status_code == 400
+    assert response.status_code == 422
 
 
 def test_divide_by_zero_endpoint_is_400(client):
@@ -176,3 +176,29 @@ def test_error_response_helper():
     response = server.error_response(400, "x", "msg", {"k": 1})
     assert response.status_code == 400
     assert response.body == b'{"error":{"code":"x","message":"msg","details":{"k":1}}}'
+
+
+def test_non_string_operation_returns_422(client):
+    for value in (123, None):
+        response = client.post("/calculations", json={"operation": value, "a": 1, "b": 2})
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "validation_error"
+
+
+def test_literal_matches_operations():
+    from typing import get_args
+
+    from server import OPERATIONS, CalculationCreate
+
+    ann = CalculationCreate.model_fields["operation"].annotation
+    assert set(get_args(ann)) == set(OPERATIONS)
+
+
+def test_overflowing_result_returns_400_and_is_not_stored(client):
+    for path in ("/add", "/multiply"):
+        response = client.post(path, json={"a": 1e308, "b": 1e308 if path == "/add" else 10})
+        assert response.status_code == 400
+    response = client.post("/calculations", json={"operation": "add", "a": 1e308, "b": 1e308})
+    assert response.status_code == 400
+    assert client.get("/calculations").status_code == 200
+    assert client.get("/calculations").json() == []

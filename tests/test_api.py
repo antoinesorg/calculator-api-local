@@ -69,6 +69,7 @@ def test_create_calculation_unknown_operation_returns_400(client):
     assert response.status_code == 400
     error = response.json()["error"]
     assert error["code"] == "unknown_operation"
+    assert "pow" in error["message"]
     assert "add" in error["message"]
     assert error["details"][0]["loc"] == ["body", "operation"]
 
