@@ -129,33 +129,27 @@ async def request_logging_middleware(
     """Log method, path, status, latency and request ID; echo X-Request-ID."""
     request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
     start = time.perf_counter()
+
+    def log_extra(status: int) -> dict[str, object]:
+        return {
+            "method": request.method,
+            "path": request.url.path,
+            "status": status,
+            "latency_ms": round((time.perf_counter() - start) * 1000, 3),
+            "request_id": request_id,
+        }
+
     try:
         response = await call_next(request)
     except Exception:
-        latency_ms = round((time.perf_counter() - start) * 1000, 3)
-        logger.exception(
-            "request failed",
-            extra={
-                "method": request.method,
-                "path": request.url.path,
-                "status": 500,
-                "latency_ms": latency_ms,
-                "request_id": request_id,
-            },
+        logger.exception("request failed", extra=log_extra(500))
+        return JSONResponse(
+            status_code=500,
+            content={"detail": "Internal Server Error"},
+            headers={"X-Request-ID": request_id},
         )
-        raise
-    latency_ms = round((time.perf_counter() - start) * 1000, 3)
     response.headers["X-Request-ID"] = request_id
-    logger.info(
-        "request completed",
-        extra={
-            "method": request.method,
-            "path": request.url.path,
-            "status": response.status_code,
-            "latency_ms": latency_ms,
-            "request_id": request_id,
-        },
-    )
+    logger.info("request completed", extra=log_extra(response.status_code))
     return response
 
 

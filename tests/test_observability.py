@@ -65,16 +65,17 @@ def test_error_status_is_logged(client, caplog):
     assert _request_records(caplog)[0].status == 400
 
 
-def test_unhandled_exception_is_logged_and_reraised(client, caplog, monkeypatch):
+def test_unhandled_exception_is_logged_and_returns_500_with_request_id(client, caplog, monkeypatch):
     def boom(a, b):
         raise RuntimeError("boom")
 
     monkeypatch.setattr(server, "add", boom)
     with caplog.at_level(logging.INFO, logger="calculator_api"):
-        try:
-            client.post("/add", json={"a": 1, "b": 2})
-        except RuntimeError:
-            pass
+        resp = client.post("/add", json={"a": 1, "b": 2}, headers={"X-Request-ID": "rid-1"})
+        resp2 = client.post("/add", json={"a": 1, "b": 2})
+    assert resp.status_code == 500
+    assert resp.headers["X-Request-ID"] == "rid-1"
+    assert resp2.headers["X-Request-ID"]
     failed = [r for r in caplog.records if r.getMessage() == "request failed"]
     assert failed and failed[0].status == 500
 
