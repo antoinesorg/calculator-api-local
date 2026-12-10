@@ -39,7 +39,7 @@ def test_arithmetic(path, a, b, exp):
 def test_divide_by_zero():
     r = requests.post(f"{BASE}/divide", json={"a": 1, "b": 0}, timeout=T)
     assert r.status_code == 400
-    assert "zero" in r.json()["detail"].lower()
+    assert "zero" in r.json()["error"]["message"].lower()
 
 
 def test_invalid_input():
