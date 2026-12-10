@@ -85,3 +85,12 @@ curl -X DELETE http://localhost:8000/calculations/1
 FastAPI auto-generates docs at:
 - Swagger UI: http://localhost:8000/docs
 - ReDoc: http://localhost:8000/redoc
+
+## Development & Tests
+
+```bash
+pip install -e .[dev]
+pytest          # runs the suite with coverage; uses in-memory SQLite
+ruff check .
+pyright
+```
