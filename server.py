@@ -140,7 +140,9 @@ async def handle_validation_error(request: Request, exc: RequestValidationError)
     raw_errors = exc.errors()
     details = _sanitize_errors(raw_errors)
     if raw_errors and all(
-        d["loc"][-1:] == ["operation"] and d["type"] == "literal_error" and isinstance(e.get("input"), str)
+        d["loc"][-1:] == ["operation"]
+        and d["type"] == "literal_error"
+        and isinstance(e.get("input"), str)
         for d, e in zip(details, raw_errors)
     ):
         return error_response(
