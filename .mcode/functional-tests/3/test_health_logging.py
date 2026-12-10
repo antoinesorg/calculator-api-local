@@ -1,7 +1,6 @@
 import glob
 import json
 import os
-import re
 import time
 import uuid
 
@@ -28,7 +27,7 @@ def _log_lines():
 
 def _find(rid, tries=10):
     for _ in range(tries):
-        m = [l for l in _log_lines() if l.get("request_id") == rid]
+        m = [ln for ln in _log_lines() if ln.get("request_id") == rid]
         if m:
             return m
         time.sleep(0.3)
@@ -61,7 +60,9 @@ def test_request_id_generated():
 
 def test_request_id_on_error_response():
     rid = f"ftrun-{uuid.uuid4()}"
-    r = requests.post(f"{BASE}/divide", json={"a": 1, "b": 0}, headers={"X-Request-ID": rid}, timeout=T)
+    r = requests.post(
+        f"{BASE}/divide", json={"a": 1, "b": 0}, headers={"X-Request-ID": rid}, timeout=T
+    )
     assert r.status_code == 400
     assert r.headers["X-Request-ID"] == rid
 
@@ -71,9 +72,9 @@ def test_json_log_line_fields():
     requests.post(f"{BASE}/add", json={"a": 1, "b": 2}, headers={"X-Request-ID": rid}, timeout=T)
     m = _find(rid)
     assert m, "no JSON log line with request_id"
-    l = m[-1]
-    assert l["method"] == "POST" and l["path"] == "/add" and l["status"] == 200
-    assert isinstance(l["latency_ms"], (int, float)) and l["latency_ms"] >= 0
+    ln = m[-1]
+    assert ln["method"] == "POST" and ln["path"] == "/add" and ln["status"] == 200
+    assert isinstance(ln["latency_ms"], (int, float)) and ln["latency_ms"] >= 0
 
 
 def test_log_records_404_status():
