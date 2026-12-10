@@ -8,6 +8,8 @@ import uuid
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as package_version
 from typing import AsyncGenerator
 
 import uvicorn
@@ -99,6 +101,12 @@ class ResultResponse(BaseModel):
     result: float
 
 
+class VersionResponse(BaseModel):
+    """Response body for the version endpoint."""
+
+    version: str
+
+
 # --- App Setup ---
 
 
@@ -109,7 +117,17 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     yield
 
 
-app = FastAPI(title="Calculator API", version="0.1.0", lifespan=lifespan)
+def get_app_version() -> str:
+    """Return the installed package version, or "unknown" if not installed."""
+    try:
+        return package_version("calculator-api")
+    except PackageNotFoundError:
+        return "unknown"
+
+
+APP_VERSION = get_app_version()
+
+app = FastAPI(title="Calculator API", version=APP_VERSION, lifespan=lifespan)
 
 OPERATIONS: dict[str, callable] = {  # type: ignore[type-arg]
     "add": add,
@@ -165,6 +183,15 @@ def health(session: Session = Depends(get_session)) -> Response:
         logger.exception("health check failed")
         return JSONResponse(status_code=503, content={"status": "unavailable"})
     return JSONResponse(content={"status": "ok"})
+
+
+# --- Version Endpoint ---
+
+
+@app.get("/version", response_model=VersionResponse)
+def version() -> VersionResponse:
+    """Return the application version."""
+    return VersionResponse(version=APP_VERSION)
 
 
 # --- Calculator Endpoints ---
