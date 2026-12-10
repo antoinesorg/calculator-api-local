@@ -31,9 +31,7 @@ def configure_logging() -> None:
     if not isinstance(level, int):
         level = logging.INFO
     handler = logging.StreamHandler()
-    handler.setFormatter(
-        JsonFormatter("%(asctime)s %(levelname)s %(name)s %(message)s")
-    )
+    handler.setFormatter(JsonFormatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
     logger.handlers = [handler]
     logger.setLevel(level)
     # Keep propagation on so test capture (caplog) sees the records.
